@@ -105,6 +105,7 @@ IMMICH_URL=https://your-immich-instance.com
 IMMICH_API_KEY=your_api_key_here
 
 ALBUM_IDS=
+TAG_PREFIXES=
 REFRESH_RATE_HOURS=1
 EXCLUDED_FILE_TYPES=
 FLATTEN_ASSET_STRUCTURE=false
@@ -149,6 +150,10 @@ ALBUM_IDS=
 
 When all albums are enabled, the application requests the album list again during each refresh. Newly created albums can therefore appear without restarting the server.
 
+### Selecting tags
+
+Set `TAG_PREFIXES=Share,Photobook` to expose descendants of these slash-separated Immich tag paths under `/Tags/`, with the prefix removed. Matching is case-sensitive and requires a complete path segment. Empty or unset prefixes disable tag requests and leave `/Tags/` empty. Albums now live under `/Albums/`; existing client paths must be updated. Tag export requires API permissions to read tags and search assets. Media filtering and flattening apply to tags as well. Tags with the same relative path are merged.
+
 ### Excluding file types
 
 Extensions are case-insensitive and should not include a leading dot:
@@ -169,7 +174,7 @@ albums are exposed as:
 
 ```text
 /
-└── Album Name/
+└── Albums/Album Name/
     ├── images/
     │   ├── photo.jpg
     │   └── scan.png
@@ -187,7 +192,7 @@ albums are exposed as:
 
 ```text
 /
-└── Album Name/
+└── Albums/Album Name/
     ├── photo.jpg
     ├── scan.png
     └── recording.mp4
@@ -253,6 +258,7 @@ services:
       IMMICH_URL: http://immich_server:2283
       IMMICH_API_KEY: ${IMMICH_API_KEY}
       ALBUM_IDS: ${ALBUM_IDS:-}
+      TAG_PREFIXES: ${TAG_PREFIXES:-}
       REFRESH_RATE_HOURS: ${REFRESH_RATE_HOURS:-1}
       EXCLUDED_FILE_TYPES: ${EXCLUDED_FILE_TYPES:-}
       FLATTEN_ASSET_STRUCTURE: ${FLATTEN_ASSET_STRUCTURE:-false}

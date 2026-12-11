@@ -69,11 +69,25 @@ class ImmichClient:
 
         return payload
 
+    def list_tags(self) -> list[JsonObject]:
+        payload = self._request_json("GET", "/api/tags")
+        if not isinstance(payload, list):
+            raise ImmichResponseError("GET /api/tags returned a non-list response")
+        return [tag for tag in payload if isinstance(tag, dict)]
+
+    def get_tag_assets(self, tag_id: str) -> list[JsonObject]:
+        return self._search_assets("tagIds", tag_id)
+
     def get_album_assets(
             self,
             album_id: str,
             *,
             page_size: int = 1000,
+    ) -> list[JsonObject]:
+        return self._search_assets("albumIds", album_id, page_size=page_size)
+
+    def _search_assets(
+        self, filter_key: str, item_id: str, *, page_size: int = 1000
     ) -> list[JsonObject]:
         if not 1 <= page_size <= 1000:
             raise ValueError("page_size must be between 1 and 1000")
@@ -86,7 +100,7 @@ class ImmichClient:
                 "POST",
                 "/api/search/metadata",
                 json_body={
-                    "albumIds": [album_id],
+                    filter_key: [item_id],
                     "page": page,
                     "size": page_size,
                 },
