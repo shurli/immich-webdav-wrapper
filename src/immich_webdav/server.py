@@ -43,6 +43,7 @@ def run_webdav_server(settings: Settings | None = None) -> None:
         provider = ImmichProvider(
             client,
             album_ids=settings.album_ids,
+            tag_prefixes=settings.tag_prefixes,
             refresh_rate_seconds=settings.refresh_rate_seconds,
             excluded_file_types=settings.excluded_file_types,
             flatten_structure=settings.flatten_asset_structure,
