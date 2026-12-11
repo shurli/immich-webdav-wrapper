@@ -75,6 +75,16 @@ class ImmichClient:
             raise ImmichResponseError("GET /api/tags returned a non-list response")
         return [tag for tag in payload if isinstance(tag, dict)]
 
+    def get_asset_tag_ids(self, asset_id: str) -> set[str]:
+        payload = self._request_json("GET", f"/api/assets/{asset_id}")
+        if not isinstance(payload, dict) or not isinstance(payload.get("tags"), list):
+            raise ImmichResponseError("Asset detail response is missing tags")
+        return {
+            tag["id"]
+            for tag in payload["tags"]
+            if isinstance(tag, dict) and isinstance(tag.get("id"), str)
+        }
+
     def get_tag_assets(self, tag_id: str) -> list[JsonObject]:
         return self._search_assets("tagIds", tag_id)
 
