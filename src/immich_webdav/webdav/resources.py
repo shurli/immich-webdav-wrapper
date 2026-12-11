@@ -25,8 +25,27 @@ class RootCollection(DAVCollection):
         environ: dict[str, Any],
         flatten_structure: bool,
         album_map: AlbumMap,
+        tag_map: AlbumMap | None = None,
     ) -> None:
         super().__init__("/", environ)
+        self._flatten_structure = flatten_structure
+        self._album_map = album_map
+        self._tag_map = tag_map or {}
+
+    def get_member_names(self) -> list[str]:
+        return ["Albums", "Tags"]
+
+    def get_member(self, name: str) -> DAVCollection | None:
+        if name == "Albums":
+            return NamedCollection("/Albums", self.environ, self._flatten_structure, self._album_map)
+        if name == "Tags":
+            return TagCollection("/Tags", self.environ, {}, self._flatten_structure, self._tag_map)
+        return None
+
+
+class NamedCollection(DAVCollection):
+    def __init__(self, path: str, environ: dict[str, Any], flatten_structure: bool, album_map: AlbumMap) -> None:
+        super().__init__(path, environ)
         self._flatten_structure = flatten_structure
         self._album_map = album_map
 
@@ -91,6 +110,36 @@ class ImmichAlbumCollection(DAVCollection):
 
         assets = processed.get(group_name, {})
         return assets if isinstance(assets, Mapping) else {}
+
+
+class TagCollection(ImmichAlbumCollection):
+    def __init__(self, path: str, environ: dict[str, Any], album: Album, flatten_structure: bool, children: AlbumMap) -> None:
+        super().__init__(path, environ, album, flatten_structure)
+        self._children = children
+        self._media_names: dict[str, str] = {}
+        used = set(children)
+        for original in super().get_member_names() if album else []:
+            name = original
+            counter = 2
+            while name in used:
+                name = f"{original} [media {counter}]"
+                counter += 1
+            used.add(name)
+            self._media_names[name] = original
+
+    def get_member_names(self) -> list[str]:
+        return sorted([*self._children, *self._media_names])
+
+    def get_member(self, name: str) -> DAVCollection | DAVNonCollection | None:
+        if name in self._children:
+            node = self._children[name]
+            return TagCollection(join_uri(self.path, name), self.environ, node, self._flatten_structure, node["children"])
+        original = self._media_names.get(name)
+        if original is None:
+            return None
+        if self._flatten_structure:
+            return ImmichAsset(join_uri(self.path, name), self.environ, self._all_assets[original])
+        return ImmichAssetCollection(join_uri(self.path, name), self.environ, self._processed_assets(original))
 
 
 class ImmichAssetCollection(DAVCollection):
