@@ -145,7 +145,9 @@ class ImmichProvider(DAVProvider):
         tree: dict[str, JsonObject] = {}
         if not self._tag_prefixes:
             return tree
-        for tag in self._client.list_tags():
+        direct_tags: dict[str, set[str]] = {}
+        tags = self._client.list_tags()
+        for tag in tags:
             value, tag_id = tag.get("value"), tag.get("id")
             if not isinstance(value, str) or not isinstance(tag_id, str) or not tag_id:
                 continue
@@ -167,7 +169,11 @@ class ImmichProvider(DAVProvider):
                     children = node["children"]
                 for asset in self._client.get_tag_assets(tag_id):
                     asset_id = asset.get("id")
-                    if isinstance(asset_id, str):
+                    if not isinstance(asset_id, str):
+                        continue
+                    if asset_id not in direct_tags:
+                        direct_tags[asset_id] = self._client.get_asset_tag_ids(asset_id)
+                    if tag_id in direct_tags[asset_id]:
                         node["assets"][asset_id] = asset
         def finalize(nodes: dict[str, JsonObject]) -> None:
             for node in nodes.values():
