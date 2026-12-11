@@ -25,6 +25,7 @@ class CatalogSnapshot:
     albums: tuple[JsonObject, ...]
     album_map: Mapping[str, JsonObject]
     asset_count: int
+    tag_map: Mapping[str, JsonObject]
 
 
 class ImmichProvider(DAVProvider):
@@ -38,10 +39,12 @@ class ImmichProvider(DAVProvider):
         refresh_rate_seconds: float,
         excluded_file_types: frozenset[str],
         flatten_structure: bool,
+        tag_prefixes: tuple[str, ...] = (),
     ) -> None:
         super().__init__()
         self._client = client
         self._album_ids = album_ids
+        self._tag_prefixes = tag_prefixes
         self._refresh_rate_seconds = refresh_rate_seconds
         self._excluded_file_types = excluded_file_types
         self._flatten_structure = flatten_structure
@@ -69,6 +72,7 @@ class ImmichProvider(DAVProvider):
             environ,
             self._flatten_structure,
             snapshot.album_map,
+            snapshot.tag_map,
         )
         return root.resolve("", path)
 
@@ -134,7 +138,43 @@ class ImmichProvider(DAVProvider):
             albums=tuple(album_records),
             album_map=MappingProxyType(album_map),
             asset_count=asset_count,
+            tag_map=MappingProxyType(self._load_tags()),
         )
+
+    def _load_tags(self) -> dict[str, JsonObject]:
+        tree: dict[str, JsonObject] = {}
+        if not self._tag_prefixes:
+            return tree
+        for tag in self._client.list_tags():
+            value, tag_id = tag.get("value"), tag.get("id")
+            if not isinstance(value, str) or not isinstance(tag_id, str) or not tag_id:
+                continue
+            for prefix in self._tag_prefixes:
+                if not prefix or not value.startswith(prefix + "/"):
+                    continue
+                parts = value[len(prefix) + 1:].split("/")
+                if any(not part or part in {".", ".."} for part in parts):
+                    continue
+                children = tree
+                for part in parts:
+                    name = _sanitize_name(part, "Untitled Tag")
+                    candidate = name
+                    counter = 2
+                    while candidate in children and children[candidate]["segment"] != part:
+                        candidate = f"{name} [{counter}]"
+                        counter += 1
+                    node = children.setdefault(candidate, {"segment": part, "children": {}, "assets": {}})
+                    children = node["children"]
+                for asset in self._client.get_tag_assets(tag_id):
+                    asset_id = asset.get("id")
+                    if isinstance(asset_id, str):
+                        node["assets"][asset_id] = asset
+        def finalize(nodes: dict[str, JsonObject]) -> None:
+            for node in nodes.values():
+                node["processed_assets"] = self._preprocess_assets(list(node.pop("assets").values()))
+                finalize(node["children"])
+        finalize(tree)
+        return tree
 
     def _load_albums(self) -> list[JsonObject]:
         if self._album_ids:
