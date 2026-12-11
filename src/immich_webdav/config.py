@@ -24,6 +24,7 @@ class Settings:
     request_timeout_seconds: float
     request_max_retries: int
     log_level: str
+    tag_prefixes: tuple[str, ...] = ()
 
     @property
     def refresh_rate_seconds(self) -> float:
@@ -65,6 +66,11 @@ class Settings:
             immich_url=immich_url,
             immich_api_key=immich_api_key,
             album_ids=album_ids,
+            tag_prefixes=tuple(dict.fromkeys(
+                value.strip().strip("/")
+                for value in os.getenv("TAG_PREFIXES", "").split(",")
+                if value.strip().strip("/")
+            )),
             refresh_rate_hours=refresh_rate_hours,
             excluded_file_types=excluded_file_types,
             flatten_asset_structure=_boolean("FLATTEN_ASSET_STRUCTURE", default=False),
